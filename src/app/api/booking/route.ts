@@ -5,6 +5,7 @@ import {
   sendPatientRequestReceived,
 } from "@/lib/booking-email";
 import {
+  appointmentTimesOverlap,
   bookingSlotRange,
   isAllowedBookingDate,
   isAllowedBookingTime,
@@ -42,6 +43,20 @@ function safe(value: unknown) {
 async function saveBooking(payload: Required<BookingPayload>) {
   const supabase = createAdminClient();
   if (!supabase) throw new Error("Booking database unavailable");
+
+  // Recheck stored requests immediately before insertion, including negotiated half-hour slots.
+  const { data: existing, error: existingError } = await supabase
+    .from("appointment_requests")
+    .select("appointment_time")
+    .eq("appointment_date", payload.date)
+    .in("status", ["new", "confirmed"]);
+
+  if (existingError) throw existingError;
+  if ((existing ?? []).some((appointment) =>
+    appointmentTimesOverlap(String(appointment.appointment_time), payload.time),
+  )) {
+    return { configured: true, saved: false, slotTaken: true };
+  }
 
   const { error } = await supabase.from("appointment_requests").insert({
     mode: payload.mode,
