@@ -80,3 +80,23 @@ export function isAllowedBookingDate(date: string) {
 export function isAllowedBookingTime(time: string) {
   return getBookingSlots().includes(time);
 }
+
+/** Accept half-hour starts negotiated directly by the admin, including 17:30. */
+export function isAllowedAdminBookingTime(time: string) {
+  if (!/^\d{2}:\d{2}$/.test(time)) return false;
+  const [hours, minutes] = time.split(":").map(Number);
+  const totalMinutes = hours * 60 + minutes;
+  return totalMinutes >= 9 * 60 && totalMinutes <= 20 * 60 && (minutes === 0 || minutes === 30);
+}
+
+/** Check overlap for bookings on the same local calendar date. */
+export function appointmentTimesOverlap(first: string, second: string) {
+  const toMinutes = (time: string) => {
+    const [hours, minutes] = time.slice(0, 5).split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+  const firstStart = toMinutes(first);
+  const secondStart = toMinutes(second);
+  const duration = getBookingDurationMinutes();
+  return firstStart < secondStart + duration && secondStart < firstStart + duration;
+}
