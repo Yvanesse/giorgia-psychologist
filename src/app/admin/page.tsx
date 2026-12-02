@@ -34,6 +34,8 @@ type Appointment = {
   created_at: string;
 };
 
+const APPOINTMENTS_PER_PAGE = 10;
+
 const adminBookingTimes = Array.from({ length: 23 }, (_, index) => {
   const minutes = 9 * 60 + index * 30;
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -129,6 +131,7 @@ export default function AdminPage() {
   const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
   const [articleMessage, setArticleMessage] = useState("");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [appointmentPage, setAppointmentPage] = useState(1);
   const [databaseConnected, setDatabaseConnected] = useState(false);
   const [savingArticle, setSavingArticle] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -217,6 +220,17 @@ export default function AdminPage() {
       }),
     [appointments],
   );
+  const appointmentPageCount = Math.max(1, Math.ceil(sortedAppointmentRequests.length / APPOINTMENTS_PER_PAGE));
+  const currentAppointmentPage = Math.min(appointmentPage, appointmentPageCount);
+  const visibleAppointmentRequests = sortedAppointmentRequests.slice(
+    (currentAppointmentPage - 1) * APPOINTMENTS_PER_PAGE,
+    currentAppointmentPage * APPOINTMENTS_PER_PAGE,
+  );
+  const goToAppointmentPage = (page: number) => {
+    setAppointmentPage(page);
+    setEditingAppointmentId(null);
+    setEditAppointmentError("");
+  };
 
   function resetArticleEditor() {
     setForm({ title: "", category: "", excerpt: "", content: "", coverImageUrl: "" });
@@ -714,7 +728,7 @@ export default function AdminPage() {
                     <EmptyAppointments />
                   ) : (
                     <div className="space-y-4">
-                      {sortedAppointmentRequests.map((appointment) => (
+                      {visibleAppointmentRequests.map((appointment) => (
                         <article className="rounded-[1.75rem] border border-zinc-200 p-5 sm:p-6" key={appointment.id}>
                           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                             <div className="min-w-0">
@@ -855,6 +869,36 @@ export default function AdminPage() {
                           ) : null}
                         </article>
                       ))}
+                      <nav className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5" aria-label="Paginazione appuntamenti">
+                        <p className="text-sm text-zinc-600">
+                          Visualizzati <span className="font-semibold text-zinc-900">
+                            {(currentAppointmentPage - 1) * APPOINTMENTS_PER_PAGE + 1}–{Math.min(currentAppointmentPage * APPOINTMENTS_PER_PAGE, appointments.length)}
+                          </span> di <span className="font-semibold text-zinc-900">{appointments.length}</span> appuntamenti
+                        </p>
+                        {appointmentPageCount > 1 ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              className="min-h-10 rounded-full border border-zinc-300 px-4 text-sm font-medium text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40"
+                              disabled={currentAppointmentPage === 1}
+                              onClick={() => goToAppointmentPage(currentAppointmentPage - 1)}
+                            >
+                              Precedente
+                            </button>
+                            <span className="px-2 text-sm font-medium text-zinc-700" aria-live="polite">
+                              Pagina {currentAppointmentPage} di {appointmentPageCount}
+                            </span>
+                            <button
+                              type="button"
+                              className="min-h-10 rounded-full border border-zinc-300 px-4 text-sm font-medium text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40"
+                              disabled={currentAppointmentPage === appointmentPageCount}
+                              onClick={() => goToAppointmentPage(currentAppointmentPage + 1)}
+                            >
+                              Successiva
+                            </button>
+                          </div>
+                        ) : null}
+                      </nav>
                     </div>
                   )}
                 </div>
