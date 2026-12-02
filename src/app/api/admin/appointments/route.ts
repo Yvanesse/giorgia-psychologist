@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { sendPatientAppointmentStatusNotification } from "@/lib/booking-email";
-import { bookingSlotRange } from "@/lib/booking-schedule";
+import { appointmentTimesOverlap, bookingSlotRange, isAllowedAdminBookingTime, isAllowedBookingDate } from "@/lib/booking-schedule";
 import {
   createCalendarAppointment,
   deleteCalendarAppointment,
@@ -34,6 +34,25 @@ async function getAdminContext() {
   return { supabase, user };
 }
 
+async function isRequestedSlotOccupied(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: string,
+  date: string,
+  time: string,
+) {
+  const { data, error } = await supabase
+    .from("appointment_requests")
+    .select("appointment_time")
+    .eq("appointment_date", date)
+    .in("status", ["new", "confirmed"])
+    .neq("id", id);
+
+  if (error) throw error;
+  return (data ?? []).some((item) =>
+    appointmentTimesOverlap(String(item.appointment_time), time),
+  );
+}
+
 export async function GET() {
   try {
     const context = await getAdminContext();
@@ -54,7 +73,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  let input: { id?: string; status?: "confirmed" | "cancelled" | "completed" };
+  let input: { id?: string; status?: "confirmed" | "cancelled" | "completed"; appointmentDate?: string; appointmentTime?: string };
 
   try {
     input = (await request.json()) as typeof input;
@@ -62,7 +81,10 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: "Richiesta non valida." }, { status: 400 });
   }
 
-  if (!input.id || !input.status || !["confirmed", "cancelled", "completed"].includes(input.status)) {
+  const rescheduling = input.appointmentDate !== undefined || input.appointmentTime !== undefined;
+  if (!input.id || (rescheduling
+    ? (Boolean(input.status) || typeof input.appointmentDate !== "string" || typeof input.appointmentTime !== "string")
+    : (!input.status || !["confirmed", "cancelled", "completed"].includes(input.status)))) {
     return NextResponse.json({ message: "Azione non valida." }, { status: 400 });
   }
 
@@ -81,6 +103,57 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: "Appuntamento non trovato." }, { status: 404 });
     }
 
+    if (rescheduling) {
+      if (appointment.status !== "new") {
+        return NextResponse.json({ message: "Puoi modificare solo le richieste non ancora confermate." }, { status: 409 });
+      }
+
+      const date = input.appointmentDate!;
+      const time = input.appointmentTime!;
+      const parsedDate = new Date(`${date}T12:00:00Z`);
+      const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        !Number.isNaN(parsedDate.getTime()) &&
+        parsedDate.toISOString().slice(0, 10) === date &&
+        isAllowedBookingDate(date);
+
+      if (!validDate || !isAllowedAdminBookingTime(time)) {
+        return NextResponse.json({ message: "Scegli una data feriale e un orario tra le 09:00 e le 20:00, a intervalli di 30 minuti." }, { status: 400 });
+      }
+
+      const { start, end } = bookingSlotRange(date, time);
+      if (start <= new Date()) {
+        return NextResponse.json({ message: "Seleziona una data e un orario futuri." }, { status: 400 });
+      }
+
+      if (await isRequestedSlotOccupied(context.supabase, appointment.id, date, time)) {
+        return NextResponse.json({ message: "L'orario si sovrappone a un'altra richiesta o seduta già presente." }, { status: 409 });
+      }
+
+      if (isGoogleCalendarConfigured()) {
+        const busy = await getBusyPeriods(start.toISOString(), end.toISOString());
+        if (overlapsBusyPeriod(start, end, busy)) {
+          return NextResponse.json({ message: "Il nuovo orario risulta occupato su Google Calendar." }, { status: 409 });
+        }
+      }
+
+      const { data, error } = await context.supabase
+        .from("appointment_requests")
+        .update({ appointment_date: date, appointment_time: time })
+        .eq("id", appointment.id)
+        .eq("status", "new")
+        .select("id, mode, service_type, appointment_date, appointment_time, first_name, last_name, email, phone, status, google_event_id, created_at")
+        .maybeSingle();
+
+      if (error?.code === "23505") {
+        return NextResponse.json({ message: "Questo orario è stato appena occupato da un'altra richiesta." }, { status: 409 });
+      }
+      if (error) throw error;
+      if (!data) {
+        return NextResponse.json({ message: "La richiesta è stata già modificata o confermata. Aggiorna la dashboard." }, { status: 409 });
+      }
+      return NextResponse.json({ item: data });
+    }
+
     if (input.status === "confirmed") {
       if (appointment.status === "confirmed" && appointment.google_event_id) {
         return NextResponse.json({ item: appointment });
@@ -93,10 +166,15 @@ export async function PATCH(request: Request) {
         );
       }
 
-      const { start, end } = bookingSlotRange(
-        appointment.appointment_date,
-        String(appointment.appointment_time).slice(0, 5),
-      );
+      const time = String(appointment.appointment_time).slice(0, 5);
+      if (await isRequestedSlotOccupied(context.supabase, appointment.id, appointment.appointment_date, time)) {
+        return NextResponse.json(
+          { message: "L'orario si sovrappone a un'altra richiesta. Controlla prima di confermare." },
+          { status: 409 },
+        );
+      }
+
+      const { start, end } = bookingSlotRange(appointment.appointment_date, time);
       const busy = await getBusyPeriods(start.toISOString(), end.toISOString());
 
       if (overlapsBusyPeriod(start, end, busy)) {
