@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   BOOKING_TIME_ZONE,
+  appointmentTimesOverlap,
   bookingSlotRange,
   bookingSlotToDate,
   getBookingSlots,
@@ -68,11 +69,12 @@ export async function GET() {
       })(),
     ]);
 
-    const reserved = new Set(
-      reservedResult.map(
-        (item) => `${item.appointment_date}T${String(item.appointment_time).slice(0, 5)}`,
-      ),
-    );
+    const reserved = new Map<string, string[]>();
+    for (const item of reservedResult) {
+      const existing = reserved.get(item.appointment_date) ?? [];
+      existing.push(String(item.appointment_time).slice(0, 5));
+      reserved.set(item.appointment_date, existing);
+    }
 
     const dates: Array<{ date: string; availableSlots: string[] }> = [];
 
@@ -81,7 +83,7 @@ export async function GET() {
       if (!isAllowedBookingDate(date)) continue;
 
       const availableSlots = slots.filter((time) => {
-        if (reserved.has(`${date}T${time}`)) return false;
+        if ((reserved.get(date) ?? []).some((reservedTime) => appointmentTimesOverlap(time, reservedTime))) return false;
 
         if (!calendarConfigured) return true;
 
