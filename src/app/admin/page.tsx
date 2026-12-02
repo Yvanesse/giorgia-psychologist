@@ -31,6 +31,7 @@ type Appointment = {
   phone: string;
   status: "new" | "confirmed" | "cancelled" | "completed";
   google_event_id?: string | null;
+  created_at: string;
 };
 
 const navItems: Array<{ id: AdminView; label: string; icon: string }> = [
@@ -196,6 +197,15 @@ export default function AdminPage() {
   const draftCount = drafts.length - publishedCount;
   const pendingAppointmentsCount = useMemo(
     () => appointments.filter((appointment) => appointment.status === "new").length,
+    [appointments],
+  );
+  const sortedAppointmentRequests = useMemo(
+    () =>
+      [...appointments].sort((a, b) => {
+        if (a.status === "new" && b.status !== "new") return -1;
+        if (a.status !== "new" && b.status === "new") return 1;
+        return b.created_at.localeCompare(a.created_at);
+      }),
     [appointments],
   );
 
@@ -657,7 +667,7 @@ export default function AdminPage() {
                     <EmptyAppointments />
                   ) : (
                     <div className="space-y-4">
-                      {appointments.map((appointment) => (
+                      {sortedAppointmentRequests.map((appointment) => (
                         <article className="rounded-[1.75rem] border border-zinc-200 p-5 sm:p-6" key={appointment.id}>
                           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                             <div className="min-w-0">
