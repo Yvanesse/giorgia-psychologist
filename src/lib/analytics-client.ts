@@ -54,3 +54,15 @@ export function trackBookingRequestSubmitted(): void {
   // Non inviare nome, email, telefono, tipologia del colloquio o informazioni sanitarie.
   gtag("event", "booking_request_submitted", { send_to: GOOGLE_ANALYTICS_ID });
 }
+
+// Misura l'apertura di WhatsApp, non l'invio effettivo di un messaggio.
+// L'evento è anonimo e parte solo con consenso alle statistiche.
+export function trackWhatsAppClick(): void {
+  if (typeof window === "undefined") return;
+  if (!readCookiePreferences()?.analytics) return;
+  window.dataLayer = window.dataLayer || [];
+  function gtag(..._args: unknown[]) {
+    window.dataLayer?.push(arguments);
+  }
+  gtag("event", "click_whatsapp", { send_to: GOOGLE_ANALYTICS_ID });
+}
