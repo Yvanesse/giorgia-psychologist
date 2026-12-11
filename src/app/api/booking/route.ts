@@ -154,7 +154,7 @@ export async function POST(request: Request) {
     !isAllowedBookingDate(payload.date) ||
     !payload.time ||
     !/^\d{2}:\d{2}$/.test(payload.time) ||
-    !isAllowedBookingTime(payload.time) ||
+    !isAllowedBookingTime(payload.time, payload.date) ||
     !payload.firstName ||
     !payload.lastName ||
     !isValidEmail(payload.email) ||
