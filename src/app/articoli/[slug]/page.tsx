@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ArticleContent } from "@/components/articles/ArticleContent";
 import { Button, Container, Heading, Section, Text } from "@/components/ui";
-import { estimateReadingTime, getPublishedArticleBySlug } from "@/lib/public-articles";
+import { getPublishedArticleBySlug } from "@/lib/public-articles";
 
 type ArticlePageProps = {
   params: Promise<{ slug: string }>;
@@ -46,7 +46,6 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             </Heading>
 
             <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-muted">
-              <span>{estimateReadingTime(article.content)} di lettura</span>
               {article.published_at ? (
                 <span>{dateFormatter.format(new Date(article.published_at))}</span>
               ) : null}
