@@ -99,7 +99,7 @@ export default function AboutPage() {
             <div className="min-w-0">
               <p className="section-label">Chi sono</p>
               <h1 id="intro-title" className="mt-3 text-[clamp(2.15rem,5.5vw,3.5rem)] font-semibold leading-[1.1] tracking-[-.04em] text-ink">
-                Sono Giorgia Petruzzellis.
+                Sono Giorgia Petruzzellis
               </h1>
               <p className="mt-6 text-lg leading-8 text-ink-soft sm:text-xl sm:leading-9">
                 Sono psicologa clinica e forense, iscritta all'Albo delle Psicologhe e degli Psicologi della Puglia (n. 8714) e psicoterapeuta in formazione a orientamento sistemico-relazionale.
