@@ -6,6 +6,7 @@ import {
   bookingSlotRange,
   bookingSlotToDate,
   getBookingSlots,
+  getBookingSlotsForDate,
   getBookingDurationMinutes,
   isAllowedBookingDate,
 } from "@/lib/booking-schedule";
@@ -82,7 +83,7 @@ export async function GET() {
       const date = addDays(firstDate, offset);
       if (!isAllowedBookingDate(date)) continue;
 
-      const availableSlots = slots.filter((time) => {
+      const availableSlots = getBookingSlotsForDate(date).filter((time) => {
         if ((reserved.get(date) ?? []).some((reservedTime) => appointmentTimesOverlap(time, reservedTime))) return false;
 
         if (!calendarConfigured) return true;
