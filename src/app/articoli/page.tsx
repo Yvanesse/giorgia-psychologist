@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { Button, Card, Container, Grid, Heading, Section, Text } from "@/components/ui";
 import { articlesContent } from "@/data";
-import { estimateReadingTime, getPublishedArticles } from "@/lib/public-articles";
+import { getPublishedArticles } from "@/lib/public-articles";
 
 export const metadata: Metadata = {
   title: "Articoli | Giorgia Petruzzellis",
@@ -56,7 +56,7 @@ export default async function ArticlesPage() {
                   )}
                   <div className="p-6 sm:p-7">
                     <p className="text-sm font-semibold text-primary">
-                      {article.category} · {estimateReadingTime(article.content)}
+                      {article.category}
                     </p>
                     <Heading className="mt-3" variant="h3">
                       {article.title}
