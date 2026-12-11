@@ -18,6 +18,20 @@ export function getBookingSlots() {
   return [...BOOKING_SLOTS];
 }
 
+/** Saturday morning runs 09:00–13:00; 12:00 is the final 55-minute appointment. */
+export function getBookingSlotsForDate(date: string) {
+  const weekday = getBookingWeekday(date);
+  return weekday === 6 ? BOOKING_SLOTS.filter((time) => time >= "09:00" && time < "13:00") : getBookingSlots();
+}
+
+function getBookingWeekday(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const [year, month, day] = date.split("-").map(Number);
+  const localNoon = new Date(Date.UTC(year, month - 1, day, 12));
+  if (Number.isNaN(localNoon.getTime()) || localNoon.toISOString().slice(0, 10) !== date) return null;
+  return localNoon.getUTCDay();
+}
+
 export function getBookingDurationMinutes() {
   const parsed = Number(process.env.BOOKING_DURATION_MINUTES ?? "55");
   return Number.isFinite(parsed) && parsed > 0 && parsed <= 240 ? parsed : 55;
@@ -68,17 +82,12 @@ export function bookingSlotRange(date: string, time: string) {
 }
 
 export function isAllowedBookingDate(date: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-
-  const localNoon = new Date(`${date}T12:00:00`);
-  if (Number.isNaN(localNoon.getTime())) return false;
-
-  const weekday = localNoon.getDay();
-  return weekday !== 0 && weekday !== 6;
+  const weekday = getBookingWeekday(date);
+  return weekday !== null && weekday !== 0;
 }
 
-export function isAllowedBookingTime(time: string) {
-  return getBookingSlots().includes(time);
+export function isAllowedBookingTime(time: string, date?: string) {
+  return (date ? getBookingSlotsForDate(date) : getBookingSlots()).includes(time);
 }
 
 /** Accept half-hour starts negotiated directly by the admin, including 17:30. */
